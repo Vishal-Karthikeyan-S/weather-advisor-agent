@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lyzr AI Weather Advisor</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <!-- Background Animated Blobs -->
+    <div class="blob-container">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header>
+            <div class="logo-area">
+                <span class="logo-icon">🌤️</span>
+                <h1>AeroAdvisor</h1>
+                <span class="badge">Lyzr AI Agent</span>
+            </div>
+            <div class="header-actions">
+                <button id="open-settings-btn" class="btn btn-secondary flex-center">
+                    <span class="key-status-dot {% if api_key_set %}status-active{% endif %}" id="key-status-indicator"></span>
+                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+                        <circle cx="12" cy="12" r="4"/>
+                    </svg>
+                    <span>Configure OpenAI Key</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main>
+            <!-- Hero / Search Section -->
+            <section class="search-card glass-panel">
+                <h2>Plan Your Outfits & Activities Smarter</h2>
+                <p class="subtitle">Get a 6-day weather forecast and receive custom AI-driven styling and planning suggestions powered by Lyzr AI Automata.</p>
+                
+                <form id="search-form" class="search-form-group">
+                    <div class="input-wrapper">
+                        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <input type="text" id="city-input" placeholder="Search for a city... (e.g. London, Paris, Tokyo)" required autocomplete="off">
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <span>Get Forecast</span>
+                    </button>
+                </form>
+                <div id="search-error" class="alert-box alert-danger hidden"></div>
+            </section>
+
+            <!-- Results Section (hidden by default) -->
+            <section id="results-section" class="hidden">
+                <div class="section-header">
+                    <div class="location-details">
+                        <h3 id="city-title">London, GB</h3>
+                        <span id="coordinates-text" class="sub-coords">51.5074° N, 0.1278° W</span>
+                    </div>
+                </div>
+
+                <!-- 6-Day Forecast Grid -->
+                <div class="forecast-container">
+                    <h4>📅 6-Day Weather Forecast</h4>
+                    <div class="forecast-grid" id="forecast-grid">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Call to Action for AI Advice -->
+                <div class="ai-trigger-card glass-panel">
+                    <div class="ai-trigger-info">
+                        <div class="ai-icon-pulse">🤖</div>
+                        <div>
+                            <h4>Lyzr AI Assistant Recommendations</h4>
+                            <p>Generate outfit ideas, essential items, and activity guides customized day-by-day based on the temperatures and weather conditions.</p>
+                        </div>
+                    </div>
+                    <button id="generate-ai-btn" class="btn btn-ai">
+                        <svg class="ai-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+                            <polyline points="2 17 12 22 22 17"/>
+                            <polyline points="2 12 12 17 22 12"/>
+                        </svg>
+                        <span>Generate recommendations</span>
+                    </button>
+                </div>
+
+                <!-- Recommendations Loading & Result Section -->
+                <div id="ai-loading" class="ai-loading-container hidden">
+                    <div class="spinner-sonar"></div>
+                    <p>Lyzr AI Agent is analyzing the 6-day weather forecast...</p>
+                    <p class="sub-loading">Tailoring clothing choices and daily activities...</p>
+                </div>
+
+                <div id="ai-recommendations-wrapper" class="hidden">
+                    <h4 class="recommendations-heading">👔 Personalized Styling & Activity Guide</h4>
+                    <div class="recommendations-grid" id="recommendations-grid">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </section>
+        </main>
+        
+        <footer>
+            <p>Powered by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo API</a> & <a href="https://lyzr.ai/" target="_blank" rel="noopener noreferrer">Lyzr AI Automata</a></p>
+        </footer>
+    </div>
+
+    <!-- API Key Settings Modal -->
+    <div id="settings-modal" class="modal-backdrop hidden">
+        <div class="modal-card glass-panel">
+            <div class="modal-header">
+                <h3>Configure OpenAI API Key</h3>
+                <button id="close-settings-btn" class="close-btn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>The Lyzr AI Agent requires an OpenAI API key (specifically using <code>gpt-4o-mini</code>) to process weather data and generate smart tips.</p>
+                
+                <div class="form-group">
+                    <label for="api-key-input">OpenAI API Key</label>
+                    <input type="password" id="api-key-input" placeholder="sk-..." autocomplete="off">
+                    <span class="input-hint">Your API key is saved in your browser session and never sent anywhere else besides the backend server.</span>
+                </div>
+                
+                <div id="modal-alert" class="alert-box hidden"></div>
+            </div>
+            <div class="modal-footer">
+                <button id="clear-key-btn" class="btn btn-danger hidden">Delete Saved Key</button>
+                <div class="modal-actions-right">
+                    <button id="cancel-settings-btn" class="btn btn-secondary">Cancel</button>
+                    <button id="save-key-btn" class="btn btn-primary">Save Key</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main JS Application -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // State
+            let currentForecastData = null;
+            let currentCityName = '';
+
+            // DOM Elements
+            const searchForm = document.getElementById('search-form');
+            const cityInput = document.getElementById('city-input');
+            const searchError = document.getElementById('search-error');
+            const resultsSection = document.getElementById('results-section');
+            const cityTitle = document.getElementById('city-title');
+            const coordinatesText = document.getElementById('coordinates-text');
+            const forecastGrid = document.getElementById('forecast-grid');
+            
+            const generateAiBtn = document.getElementById('generate-ai-btn');
+            const aiLoading = document.getElementById('ai-loading');
+            const aiRecommendationsWrapper = document.getElementById('ai-recommendations-wrapper');
+            const recommendationsGrid = document.getElementById('recommendations-grid');
+
+            // Modal elements
+            const openSettingsBtn = document.getElementById('open-settings-btn');
+            const closeSettingsBtn = document.getElementById('close-settings-btn');
+            const cancelSettingsBtn = document.getElementById('cancel-settings-btn');
+            const settingsModal = document.getElementById('settings-modal');
+            const apiKeyInput = document.getElementById('api-key-input');
+            const saveKeyBtn = document.getElementById('save-key-btn');
+            const clearKeyBtn = document.getElementById('clear-key-btn');
+            const keyStatusIndicator = document.getElementById('key-status-indicator');
+            const modalAlert = document.getElementById('modal-alert');
+
+            // Setup Event Listeners
+            searchForm.addEventListener('submit', handleSearchSubmit);
+            generateAiBtn.addEventListener('click', generateRecommendations);
+            
+            // Modal events
+            openSettingsBtn.addEventListener('click', openModal);
+            closeSettingsBtn.addEventListener('click', closeModal);
+            cancelSettingsBtn.addEventListener('click', closeModal);
+            saveKeyBtn.addEventListener('click', saveApiKey);
+            clearKeyBtn.addEventListener('click', clearApiKey);
+            
+            settingsModal.addEventListener('click', (e) => {
+                if (e.target === settingsModal) closeModal();
+            });
+
+            // Functions
+            function openModal() {
+                settingsModal.classList.remove('hidden');
+                modalAlert.classList.add('hidden');
+                
+                // Show delete button if key is active
+                if (keyStatusIndicator.classList.contains('status-active')) {
+                    clearKeyBtn.classList.remove('hidden');
+                } else {
+                    clearKeyBtn.classList.add('hidden');
+                }
+            }
+
+            function closeModal() {
+                settingsModal.classList.add('hidden');
+                apiKeyInput.value = '';
+            }
+
+            async function saveApiKey() {
+                const key = apiKeyInput.value.trim();
+                if (!key) {
+                    showModalAlert('Please enter a valid key.', 'danger');
+                    return;
+                }
+
+                try {
+                    const response = await fetch('/set_api_key', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ api_key: key })
+                    });
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        keyStatusIndicator.classList.add('status-active');
+                        closeModal();
+                    } else {
+                        showModalAlert(data.message || 'Failed to save key.', 'danger');
+                    }
+                } catch (err) {
+                    showModalAlert('Server communication failed.', 'danger');
+                }
+            }
+
+            async function clearApiKey() {
+                try {
+                    const response = await fetch('/clear_api_key', { method: 'POST' });
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        keyStatusIndicator.classList.remove('status-active');
+                        clearKeyBtn.classList.add('hidden');
+                        closeModal();
+                    }
+                } catch (err) {
+                    showModalAlert('Server communication failed.', 'danger');
+                }
+            }
+
+            function showModalAlert(msg, type) {
+                modalAlert.textContent = msg;
+                modalAlert.className = `alert-box alert-${type}`;
+                modalAlert.classList.remove('hidden');
+            }
+
+            async function handleSearchSubmit(e) {
+                e.preventDefault();
+                const city = cityInput.value.trim();
+                if (!city) return;
+
+                searchError.classList.add('hidden');
+                resultsSection.classList.add('hidden');
+                aiRecommendationsWrapper.classList.add('hidden');
+                
+                // Reset AI Button state
+                generateAiBtn.disabled = false;
+
+                try {
+                    const response = await fetch(`/weather?city=${encodeURIComponent(city)}`);
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error(data.error || 'Failed to retrieve forecast data.');
+                    }
+
+                    // Save state
+                    currentForecastData = data.forecast;
+                    currentCityName = `${data.city_info.name}, ${data.city_info.country}`;
+
+                    // Populate UI
+                    cityTitle.textContent = currentCityName;
+                    coordinatesText.textContent = `${data.city_info.lat.toFixed(4)}° N, ${data.city_info.lon.toFixed(4)}° E`;
+                    if (data.city_info.admin1) {
+                        cityTitle.textContent += ` (${data.city_info.admin1})`;
+                    }
+
+                    renderForecast(data.forecast);
+                    resultsSection.classList.remove('hidden');
+                } catch (err) {
+                    searchError.textContent = err.message;
+                    searchError.classList.remove('hidden');
+                }
+            }
+
+            function renderForecast(forecast) {
+                forecastGrid.innerHTML = '';
+                forecast.forEach(day => {
+                    const card = document.createElement('div');
+                    card.className = 'forecast-card glass-panel-hover';
+                    
+                    card.innerHTML = `
+                        <div class="day-name">${day.day_name}</div>
+                        <div class="day-date">${formatDate(day.date)}</div>
+                        <div class="weather-emoji-big">${day.emoji}</div>
+                        <div class="weather-desc">${day.description}</div>
+                        <div class="temp-range">
+                            <span class="temp-max">${Math.round(day.temp_max)}°</span>
+                            <span class="temp-min">${Math.round(day.temp_min)}°</span>
+                        </div>
+                        <div class="weather-stats">
+                            <div class="stat-item">
+                                <span class="stat-label">Precip</span>
+                                <span class="stat-val">${day.precipitation}mm</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-label">Wind</span>
+                                <span class="stat-val">${day.windspeed}km/h</span>
+                            </div>
+                        </div>
+                    `;
+                    forecastGrid.appendChild(card);
+                });
+            }
+
+            async function generateRecommendations() {
+                if (!currentForecastData || !currentCityName) return;
+
+                searchError.classList.add('hidden');
+                aiRecommendationsWrapper.classList.add('hidden');
+                aiLoading.classList.remove('hidden');
+                generateAiBtn.disabled = true;
+
+                try {
+                    const response = await fetch('/recommendations', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            city_name: currentCityName,
+                            forecast: currentForecastData
+                        })
+                    });
+                    
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        // If user is unauthorized, open settings key modal
+                        if (response.status === 401) {
+                            openModal();
+                            showModalAlert('Please configure your OpenAI API key to get Lyzr AI advisor suggestions.', 'warning');
+                        }
+                        throw new Error(data.error || 'Failed to generate recommendations.');
+                    }
+
+                    renderRecommendations(data.recommendations);
+                    aiRecommendationsWrapper.classList.remove('hidden');
+                    // Scroll to recommendations
+                    aiRecommendationsWrapper.scrollIntoView({ behavior: 'smooth' });
+                } catch (err) {
+                    searchError.textContent = err.message;
+                    searchError.classList.remove('hidden');
+                    // Scroll up to show error
+                    searchError.scrollIntoView({ behavior: 'smooth' });
+                } finally {
+                    aiLoading.classList.add('hidden');
+                    generateAiBtn.disabled = false;
+                }
+            }
+
+            function renderRecommendations(recs) {
+                recommendationsGrid.innerHTML = '';
+                
+                // Map the forecast emojis to the recommendation cards matching the dates
+                const emojiMap = {};
+                currentForecastData.forEach(f => {
+                    emojiMap[f.date] = f.emoji;
+                });
+
+                recs.forEach(rec => {
+                    const card = document.createElement('div');
+                    card.className = 'rec-card glass-panel';
+                    
+                    const emoji = emojiMap[rec.date] || '🌤️';
+
+                    card.innerHTML = `
+                        <div class="rec-header">
+                            <span class="rec-date-emoji">${emoji}</span>
+                            <div>
+                                <h5 class="rec-day">${rec.day_name}</h5>
+                                <span class="rec-date">${formatDate(rec.date)}</span>
+                            </div>
+                        </div>
+                        <p class="rec-summary">"${rec.summary}"</p>
+                        
+                        <div class="rec-section">
+                            <div class="rec-sec-title">👔 Outfit & Style</div>
+                            <ul class="rec-list">
+                                ${rec.clothing.map(item => `<li>${item}</li>`).join('')}
+                            </ul>
+                        </div>
+
+                        <div class="rec-section">
+                            <div class="rec-sec-title">🎒 Daily Essentials</div>
+                            <ul class="rec-list">
+                                ${rec.essentials.map(item => `<li>${item}</li>`).join('')}
+                            </ul>
+                        </div>
+
+                        <div class="rec-section">
+                            <div class="rec-sec-title">🚴 Plan Activities</div>
+                            <ul class="rec-list">
+                                ${rec.activities.map(item => `<li>${item}</li>`).join('')}
+                            </ul>
+                        </div>
+                    `;
+                    recommendationsGrid.appendChild(card);
+                });
+            }
+
+            function formatDate(dateStr) {
+                const parts = dateStr.split('-');
+                if (parts.length !== 3) return dateStr;
+                const date = new Date(parts[0], parts[1] - 1, parts[2]);
+                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            }
+        });
+    </script>
+</body>
+</html>
